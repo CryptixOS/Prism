@@ -407,7 +407,18 @@ set(PRISM_TEST_FRAMEWORK_SOURCES
 )
 set(PRISM_TEST_MAIN_SOURCES Source/Prism/Test/TestMain.cpp)
 
-add_library(prism STATIC
+# A shared Prism lets a program made of several shared libraries (Vortex)
+# hold one copy of Prism's globals instead of one per library.
+option(PRISM_SHARED "Build Prism as a shared library (hosted targets only)" OFF)
+if(PRISM_SHARED AND PRISM_STRICT_FREESTANDING)
+  message(FATAL_ERROR "PRISM_SHARED needs a hosted target")
+endif()
+if(PRISM_SHARED)
+  set(PRISM_LIBRARY_TYPE SHARED)
+else()
+  set(PRISM_LIBRARY_TYPE STATIC)
+endif()
+add_library(prism ${PRISM_LIBRARY_TYPE}
   ${PRISM_SOURCES}
   "${PRISM_DEMANGLER_DIR}/source/demangler.cpp"
 )
