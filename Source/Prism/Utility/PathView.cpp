@@ -77,6 +77,7 @@ namespace Prism
         // no extension or hidden file
         if (dot == NPos || dot == 0 || dot == base.Size() - 1) return ""_sv;
 
-        return Substr(dot + 1);
+        // `dot` indexes the base name, not the whole path.
+        return base.Substr(dot + 1);
     }
 }; // namespace Prism
