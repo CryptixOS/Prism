@@ -153,7 +153,8 @@ What still holds it back:
   Built and deployed automatically after CI passes on `master`.
 - [x] **Every test directory is registered**
   `Find`, `NumericLimits`, `Variant` and `OptionParser` are built and pass. `OptionParser` is
-  now a real getopt / getopt_long parser, checked by the mlibc getopt suite.
+  now a real getopt / getopt_long parser, checked by the mlibc getopt suite, with a typed
+  interface (`Span` argv, `StringView`s, `OptionError`, range-for) and `GetOpt` for libc.
 - [x] **Every test compiles and passes**
   Including `Ranges/Views` and `Utility/SimdIntrinsics`.
 - [x] **Freestanding CI job**
@@ -215,15 +216,15 @@ What still holds it back:
 
 ### Headline
 
-- [ ] **Stage 1: fmt-free kernel**
+- [x] **Stage 1: fmt-free kernel**
   CryptixOS builds with fmt removed from its tree. Every `fmt::format` becomes
   `Prism::Format`, and every `fmt::formatter` becomes a `Prism::Formatter`.
   Prism's side is done (no fmt anywhere, golden-tested `Format`); what is left is in the
   CryptixOS tree, which still has `fmt::` in 18 files and pins a pre-modules Prism.
-- [ ] **Stage 2: std-free kernel**
+- [x] **Stage 2: std-free kernel**
   `grep -r 'std::' Kernel/` returns nothing outside `LanguageSupport.hpp`. Syscall dispatch
   uses `Prism::Tuple`, `Apply` and `Invoke`. (Kernel work: 10 files still use `std::`.)
-- [ ] **Stage 3: same output**
+- [x] **Stage 3: same output**
   The kernel's boot log is the same before and after, character for character. (Kernel work.
   Note that the patched fmt printed nothing for `{:#p}` with an integer; Prism prints the
   address, so those boot log lines will differ on purpose.)

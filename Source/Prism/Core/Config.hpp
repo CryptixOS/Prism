@@ -28,6 +28,15 @@ namespace Prism
 #ifndef PRISM_PREFIXLESS_MACROS
     #define PRISM_PREFIXLESS_MACROS 0
 #endif
+/**
+ * PRISM_HOSTED=1 when Prism is built for a hosted environment (the app and
+ * cryptix-app targets), i.e. a C++ standard library is available. It enables
+ * the parts of Prism that need one: floating-point formatting (std::to_chars)
+ * and the Prism.String.StdFormatters module.
+ */
+#ifndef PRISM_HOSTED
+    #define PRISM_HOSTED 0
+#endif
 #ifndef PRISM_LOG_ENABLE
     #define PRISM_LOG_ENABLE 1
 #endif

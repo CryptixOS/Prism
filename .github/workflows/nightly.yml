@@ -1,0 +1,263 @@
+name: Nightly
+
+# Builds dev every night and publishes it as the `nightly` pre-release:
+#
+#   prism-<target>-<arch>-<compiler>.tar.gz  installed tree (include/, lib/,
+#                                            CMake package, pkg-config), for
+#                                            every target, arch and compiler
+#   prism-cxx-git-*.pkg.tar.zst              Arch Linux package (x86_64)
+#   prism.db / prism.files (+ .tar.gz)       a pacman repository, so Arch
+#                                            users can add:
+#     [prism]
+#     SigLevel = Optional TrustAll
+#     Server = https://github.com/CryptixOS/Prism/releases/download/nightly
+#   prism-src.tar.gz                         sources with the bundled deps
+#   SHA256SUMS
+#
+# The release and its tag are replaced on every run. A scheduled run does
+# nothing when the branch hasn't moved since the last nightly.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit to publish"
+        default: dev
+      force:
+        description: "Publish even if nothing changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  REF: ${{ inputs.ref || 'dev' }}
+
+jobs:
+  prepare:
+    if: github.repository == 'CryptixOS/Prism'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.info.outputs.sha }}
+      version: ${{ steps.info.outputs.version }}
+      skip: ${{ steps.info.outputs.skip }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+          fetch-depth: 0
+
+      - name: Decide what to publish
+        id: info
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          base=$(sed -n 's/^project(prism VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          version="${base}-nightly.$(date -u +%Y%m%d)+g${sha::7}"
+          previous=$(gh api "repos/${{ github.repository }}/git/ref/tags/nightly" \
+            --jq .object.sha 2>/dev/null || true)
+          skip=false
+          if [ "$previous" = "$sha" ] && [ "$FORCE" != true ] \
+             && [ "${{ github.event_name }}" = schedule ]; then
+            echo "::notice::nightly is already at ${sha::7}, nothing to do"
+            skip=true
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    name: ${{ matrix.arch }} / ${{ matrix.target }} / ${{ matrix.compiler }}
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    container: ${{ matrix.arch == 'aarch64' && 'fedora:latest' || 'archlinux:base-devel' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+        target: [app, cryptix-app, cryptix, carbonc]
+        compiler: [gcc, clang]
+    steps:
+      - name: Install dependencies
+        run: |
+          if [ -f /etc/arch-release ]; then
+            pacman -Syu --noconfirm --needed git cmake ninja clang
+          else
+            dnf install -y git cmake ninja-build gcc gcc-c++ libstdc++-devel \
+              libstdc++-static clang clang-tools-extra tar gzip
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Configure
+        run: |
+          if [ "${{ matrix.compiler }}" = clang ]; then
+            export CC=clang CXX=clang++
+          fi
+          hosted=OFF
+          case "${{ matrix.target }}" in app|cryptix-app) hosted=ON ;; esac
+          extra=
+          if [ $hosted = OFF ]; then
+            extra="-DPRISM_STRICT_FREESTANDING=ON"
+          fi
+          if [ "${{ matrix.target }}" = cryptix ]; then
+            extra="$extra -DPRISM_EXTRA_INCS=$PWD/Meta/ci/cryptix-include"
+          fi
+          # dist: the fully optimized build. lib, not lib64, on every distro
+          # so all archives have the same layout.
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DPRISM_TARGET=${{ matrix.target }} \
+            -DPRISM_BUILD_TESTS=$hosted $extra
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        if: matrix.target == 'app' || matrix.target == 'cryptix-app'
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        run: |
+          name="prism-${{ matrix.target }}-${{ matrix.arch }}-${{ matrix.compiler }}"
+          DESTDIR="$PWD/staging" cmake --install build
+          mkdir -p dist
+          mv staging/usr/local "dist/$name"
+          # Relocatable pkg-config file: the CMake package already is.
+          sed -i 's|^prefix=.*|prefix=${pcfiledir}/../..|' \
+            "dist/$name"/lib/pkgconfig/*.pc
+          cp LICENSE "dist/$name/"
+          printf '%s\n' "${{ needs.prepare.outputs.version }}" > "dist/$name/VERSION"
+          tar -C dist -czf "$name.tar.gz" "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prism-${{ matrix.target }}-${{ matrix.arch }}-${{ matrix.compiler }}
+          path: prism-*.tar.gz
+          retention-days: 3
+
+  archlinux:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    name: Arch Linux package
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install dependencies
+        run: pacman -Syu --noconfirm --needed git cmake ninja
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Build package and repository
+        env:
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          useradd -m builder
+          cp -r Meta/aur/prism-cxx-git /home/builder/pkg
+          cd /home/builder/pkg
+          # Build exactly the commit being published.
+          sed -i "s|git+https://github.com/CryptixOS/Prism.git|&#commit=${SHA}|" PKGBUILD
+          chown -R builder:builder /home/builder/pkg
+          su builder -c "makepkg --noconfirm --cleanbuild"
+          mkdir -p "$GITHUB_WORKSPACE/repo"
+          cp ./*.pkg.tar.zst "$GITHUB_WORKSPACE/repo/"
+          cd "$GITHUB_WORKSPACE/repo"
+          repo-add prism.db.tar.gz ./*.pkg.tar.zst
+          # Release assets can't be symlinks: pacman fetches prism.db.
+          for f in db files; do
+            rm -f "prism.$f"
+            cp "prism.$f.tar.gz" "prism.$f"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archlinux
+          path: repo/*
+          retention-days: 3
+
+  publish:
+    needs: [prepare, build, archlinux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Source archive
+        run: |
+          # With the bundled dependencies in subprojects/, where CMake looks
+          # before fetching them, so the source builds offline.
+          git archive --format=tar --prefix=prism/ HEAD > prism-src.tar
+          deps=extra/prism/subprojects
+          mkdir -p "$deps/magic_enum"
+          curl -fsSL https://github.com/Neargye/magic_enum/releases/download/v0.9.5/magic_enum-v0.9.5.tar.gz \
+            -o magic_enum.tar.gz
+          echo "0694e1ef160cbb6b8be2f43c7df349295911cb7daebdd4e557adaac2c18420f9  magic_enum.tar.gz" \
+            | sha256sum -c -
+          tar -xzf magic_enum.tar.gz -C "$deps/magic_enum"
+          git clone --depth 1 https://github.com/ilobilo/demangler "$deps/demangler"
+          rm -rf "$deps/demangler/.git"
+          tar -C extra -rf prism-src.tar prism
+          gzip -9 prism-src.tar
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Publish the nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          mv prism-src.tar.gz assets/
+          cd assets
+          sha256sum -- * > SHA256SUMS
+
+          cat > ../notes.md <<EOF
+          Automated build of \`${REF}\` at ${SHA} (${VERSION}).
+
+          Not a stable release: it is replaced every night.
+
+          **Archives**: \`prism-<target>-<arch>-<compiler>.tar.gz\` hold the installed
+          library (headers and module interfaces, \`libprism.a\`, the CMake package and
+          a relocatable pkg-config file). Extract anywhere and point
+          \`CMAKE_PREFIX_PATH\` or \`PKG_CONFIG_PATH\` at it.
+
+          **Arch Linux** (x86_64): add to \`/etc/pacman.conf\`
+          \`\`\`ini
+          [prism]
+          SigLevel = Optional TrustAll
+          Server = https://github.com/${{ github.repository }}/releases/download/nightly
+          \`\`\`
+          then \`pacman -Sy prism-cxx-git\`, or \`pacman -U\` the package directly.
+          EOF
+
+          gh release delete nightly --repo "${{ github.repository }}" \
+            --cleanup-tag --yes 2>/dev/null || true
+          gh release create nightly ./* --repo "${{ github.repository }}" \
+            --target "$SHA" --prerelease --title "Nightly ${VERSION}" \
+            --notes-file ../notes.md

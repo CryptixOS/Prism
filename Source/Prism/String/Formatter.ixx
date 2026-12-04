@@ -7,6 +7,12 @@
 module;
 
 #include <Prism/Core/Types.hpp>
+
+#if PRISM_HOSTED != 0
+    // Floating-point formatting needs std::to_chars (hosted targets only).
+    #include <charconv>
+    #include <system_error>
+#endif
 export module Prism.String.Formatter;
 
 export import Prism.Core.TypeTraits;
@@ -19,8 +25,10 @@ export import Prism.String.StringUtils;
 /**
  * Prism formatting library: a freestanding replacement for {fmt} with the
  * same format string syntax and the feature set of the patched fmt 10.2
- * Prism used to ship (everything except floating point, int128 and the
- * chrono/ranges/std/ostream/printf headers).
+ * Prism used to ship (everything except int128 and the
+ * chrono/ranges/std/ostream/printf headers). Floating point is formatted on
+ * hosted targets (PRISM_HOSTED) only, through std::to_chars; the standard
+ * library's string types are in the opt-in Prism.String.StdFormatters module.
  *
  *   Format("{} + {:#x} = {:>8}", a, b, c)       -> String
  *   FormatTo(out, "...", args...)               -> output iterator / appends
@@ -881,6 +889,107 @@ export extern "C++"
                 return Formatter<u64, char>::Format(value.Raw<u64>(), ctx);
             }
         };
+
+#if PRISM_HOSTED != 0
+        namespace Details
+        {
+            /**
+             * Floating point, through std::to_chars. Accepts `{}` (shortest
+             * round-trip representation, like fmt), `{:.N}` and the f/F, e/E,
+             * g/G and a/A presentation types; `{:.N}` alone means fixed.
+             * Fill, alignment, width and sign aren't supported yet.
+             *
+             * Members are `inline`: definitions inside a class in a named
+             * module aren't implicitly inline, and a consumer that links Prism
+             * into a shared library built with -fvisibility=hidden would
+             * otherwise fail to find them.
+             */
+            template <typename T>
+            struct FloatFormatter
+            {
+                inline constexpr const char* Parse(FormatParseContext& ctx)
+                {
+                    auto it  = ctx.begin();
+                    auto end = ctx.end();
+                    if (it != end && *it == '.')
+                    {
+                        ++it;
+                        m_Precision = 0;
+                        while (it != end && *it >= '0' && *it <= '9')
+                            m_Precision = m_Precision * 10 + (*it++ - '0');
+                    }
+                    if (it == end || *it == '}') return it;
+
+                    switch (*it)
+                    {
+                        case 'f':
+                        case 'F': m_Format = std::chars_format::fixed; break;
+                        case 'e':
+                        case 'E':
+                            m_Format = std::chars_format::scientific;
+                            break;
+                        case 'g':
+                        case 'G': m_Format = std::chars_format::general; break;
+                        case 'a':
+                        case 'A': m_Format = std::chars_format::hex; break;
+                        // Unparsed: the format string checker reports it.
+                        default: return it;
+                    }
+                    m_HasFormat = true;
+                    m_Upper     = *it >= 'A' && *it <= 'Z';
+                    return ++it;
+                }
+
+                inline FormatAppender Format(T value, FormatContext& ctx) const
+                {
+                    char                 buffer[128];
+                    char*                last = buffer + sizeof(buffer);
+                    std::to_chars_result result;
+                    if (m_Precision >= 0)
+                        result = std::to_chars(
+                            buffer, last, value,
+                            m_HasFormat ? m_Format : std::chars_format::fixed,
+                            m_Precision);
+                    else if (m_HasFormat)
+                        result = std::to_chars(buffer, last, value, m_Format);
+                    else result = std::to_chars(buffer, last, value);
+
+                    usize length = 0;
+                    if (result.ec == std::errc{})
+                        length = static_cast<usize>(result.ptr - buffer);
+                    if (m_Upper)
+                    {
+                        for (usize i = 0; i < length; ++i)
+                            if (buffer[i] >= 'a' && buffer[i] <= 'z')
+                                buffer[i] = static_cast<char>(buffer[i] - 32);
+                    }
+
+                    return m_Inner.Format(StringView(buffer, length), ctx);
+                }
+
+              private:
+                Formatter<StringView, char> m_Inner{};
+                std::chars_format           m_Format = std::chars_format::general;
+                i32                         m_Precision = -1;
+                bool                        m_HasFormat = false;
+                bool                        m_Upper     = false;
+            };
+        } // namespace Details
+
+        template <>
+        struct Formatter<float, char> : Details::FloatFormatter<float>
+        {
+        };
+        template <>
+        struct Formatter<double, char> : Details::FloatFormatter<double>
+        {
+        };
+        template <>
+        struct Formatter<long double, char>
+            : Details::FloatFormatter<long double>
+        {
+        };
+#endif
 
         namespace Details
         {

@@ -11,9 +11,9 @@
 import Prism.Test.Test;
 import Prism.Utility.OptionParser;
 
-// The getopt conformance suite from mlibc, run against Prism::OptionParser:
+// The getopt conformance suite from mlibc, run against Prism::GetOpt:
 // these names map getopt's globals and functions onto one parser.
-static Prism::OptionParser g_Parser;
+static Prism::GetOpt g_Parser;
 
 // Like getopt, the parser permutes the argv pointers, never the strings.
 static char** Mutable(const char** argv) { return const_cast<char**>(argv); }
@@ -43,9 +43,9 @@ static int TestGetoptLongOnly(int argc, const char** argv,
 #define getopt_long      TestGetoptLong
 #define getopt_long_only TestGetoptLongOnly
 using option                          = Prism::LongOption;
-static constexpr int no_argument       = Prism::LongOption::eNoArgument;
-static constexpr int required_argument = Prism::LongOption::eRequiredArgument;
-static constexpr int optional_argument = Prism::LongOption::eOptionalArgument;
+static constexpr auto no_argument       = Prism::OptionArgument::eNone;
+static constexpr auto required_argument = Prism::OptionArgument::eRequired;
+static constexpr auto optional_argument = Prism::OptionArgument::eOptional;
 
 #define COUNT_OF(x)                                                            \
     ((sizeof(x) / sizeof(0 [x])) / ((size_t)(!(sizeof(x) % sizeof(0 [x])))))
@@ -221,7 +221,7 @@ TEST_CASE(test6){
         {"help", no_argument, NULL, 'h'},
         {"safe", no_argument, NULL, 'S'},
         {"version", no_argument, NULL, 'v'},
-        {NULL, 0, NULL, 0},
+        {},
     };
 
     int c = getopt_long(test_argc, test_argv, "Cc:hnST:v", longopts, NULL);
@@ -341,7 +341,7 @@ TEST_CASE(test10){
 
 TEST_CASE(test11){
     const option longopts[]
-        = {{"op", optional_argument, NULL, 'o'}, {NULL, 0, NULL, 0}};
+        = {{"op", optional_argument, NULL, 'o'}, {}};
 
     const char* test_argv[] = {"dummy", "--op", "--op=arg", "non-option", "--op"};
 
@@ -391,7 +391,7 @@ TEST_CASE(test13){
     const option longopts[]
         = {{"ambiguous-opt", no_argument, NULL, 0},
            {"ambiguous-option", no_argument, NULL, 1},
-           {NULL, 0, NULL, 0}};
+           {}};
 
     const char* test_argv[] = {"dummy", "--ambiguous-o"};
 
@@ -405,7 +405,7 @@ TEST_CASE(test13){
 
 TEST_CASE(test14){
     const option longopts[]
-        = {{"foo", required_argument, NULL, 'f'}, {NULL, 0, NULL, 0}};
+        = {{"foo", required_argument, NULL, 'f'}, {}};
 
     const char* test_argv[] = {
         "dummy",
@@ -443,7 +443,7 @@ TEST_CASE(test15){
 TEST_CASE(test16){
     const option longopts[]  = {{"add", required_argument, NULL, 'a'},
                                        {"append", no_argument, NULL, 'p'},
-                                       {NULL, 0, NULL, 0}};
+                                       {}};
 
     const char*               test_argv[] = {"dummy", "--ad=foo", "--appe"};
 
@@ -461,7 +461,7 @@ TEST_CASE(test16){
 
 TEST_CASE(test17){
     const option longopts[]
-        = {{"foo", no_argument, NULL, 'l'}, {NULL, 0, NULL, 0}};
+        = {{"foo", no_argument, NULL, 'l'}, {}};
 
     const char* test_argv[] = {"dummy", "-foo"};
 
@@ -478,7 +478,7 @@ TEST_CASE(test17){
 
     // Case 2: long option "foo" does not exist.
     const option longopts2[]
-        = {{"bar", no_argument, NULL, 'b'}, {NULL, 0, NULL, 0}};
+        = {{"bar", no_argument, NULL, 'b'}, {}};
     optind = 0;
     c      = getopt_long_only(COUNT_OF(test_argv), test_argv, "f:o", longopts2,
                               NULL);
@@ -488,7 +488,7 @@ TEST_CASE(test17){
 
 TEST_CASE(test18){
     const option longopts[]
-        = {{"op", optional_argument, NULL, 'o'}, {NULL, 0, NULL, 0}};
+        = {{"op", optional_argument, NULL, 'o'}, {}};
 
     const char* test_argv[] = {
         "dummy",
@@ -543,7 +543,7 @@ TEST_CASE(test19){
 
 TEST_CASE(test20){
     const option longopts[]
-        = {{"option", required_argument, NULL, 'o'}, {NULL, 0, NULL, 0}};
+        = {{"option", required_argument, NULL, 'o'}, {}};
 
     const char* test_argv[] = {
         "dummy",
@@ -564,7 +564,7 @@ TEST_CASE(test20){
 TEST_CASE(test21){
     const option longopts[]  = {{"ambig-one", no_argument, NULL, '1'},
                                        {"ambig-two", no_argument, NULL, '2'},
-                                       {NULL, 0, NULL, 0}};
+                                       {}};
 
     const char*               test_argv[] = {
         "dummy",
@@ -582,7 +582,7 @@ TEST_CASE(test21){
 
 TEST_CASE(test22){
     const option longopts[]
-        = {{"foo", no_argument, NULL, 'f'}, {NULL, 0, NULL, 0}};
+        = {{"foo", no_argument, NULL, 'f'}, {}};
 
     const char* test_argv[] = {
         "dummy",
@@ -600,7 +600,7 @@ TEST_CASE(test22){
 
 TEST_CASE(test23){
     const option longopts[]
-        = {{"foo", required_argument, NULL, 'f'}, {NULL, 0, NULL, 0}};
+        = {{"foo", required_argument, NULL, 'f'}, {}};
 
     const char* test_argv[] = {
         "dummy",
@@ -641,7 +641,7 @@ TEST_CASE(test24){
 
 TEST_CASE(test25){
     const option longopts[]
-        = {{"foo", required_argument, NULL, 'f'}, {NULL, 0, NULL, 0}};
+        = {{"foo", required_argument, NULL, 'f'}, {}};
 
     const char* test_argv[] = {
         "dummy",
@@ -665,7 +665,7 @@ TEST_CASE(test26){
     const option longopts[]  = {{"foo", no_argument, NULL, 0},
                                        {"ambig-one", no_argument, NULL, 1},
                                        {"ambig-two", no_argument, NULL, 2},
-                                       {NULL, 0, NULL, 0}};
+                                       {}};
 
     const char*               test_argv[] = {
         "dummy",
@@ -691,7 +691,7 @@ TEST_CASE(test27){
     const option longopts[] = {{"foo", no_argument, NULL, 0},
                                       {"ambig-one", no_argument, NULL, 1},
                                       {"ambig-two", no_argument, NULL, 2},
-                                      {NULL, 0, NULL, 0}};
+                                      {}};
 
     fputs("Situation: -W with an ambiguous long option\n", stderr);
 
@@ -712,7 +712,7 @@ TEST_CASE(test28){
     const option longopts[] = {{"foo", no_argument, NULL, 0},
                                       {"ambig-one", no_argument, NULL, 1},
                                       {"ambig-two", no_argument, NULL, 2},
-                                      {NULL, 0, NULL, 0}};
+                                      {}};
 
     fputs(
         "Situation: -W with an argument to a long option that does not take "
@@ -741,7 +741,7 @@ TEST_CASE(test29){
 
     const option longopts[] = {
         {"load-credentials", no_argument, NULL, 0x103},
-        {NULL, 0, NULL, 0},
+        {},
     };
 
     optind = 0;
@@ -755,7 +755,7 @@ TEST_CASE(test29){
 
 TEST_CASE(test30){
     const option longopts[]
-        = {{"long-opt", required_argument, NULL, 'l'}, {NULL, 0, NULL, 0}};
+        = {{"long-opt", required_argument, NULL, 'l'}, {}};
 
     const char* test_argv[]
         = {"getopt_test", "non-arg1", "--long-opt", "val", "non-arg2"};
@@ -807,3 +807,666 @@ TEST_CASE(test30){
 }
 
 
+
+TEST_CASE(test31)
+{
+    // If some options are duplicate, glibc silently picks the first exact match.
+    const option longopts[] = {
+        {"size", required_argument, NULL, '1'},
+        {"size", required_argument, NULL, '2'},
+        {}
+    };
+
+    const char* test_argv[] = {
+        "dummy",
+        "--size=8M",
+    };
+
+    fputs("Situation: duplicate long option names, first exact match wins\n", stderr);
+
+    optind = 0;
+    int idx = -1;
+    int c = getopt_long(COUNT_OF(test_argv), test_argv, "", longopts, &idx);
+    EXPECT_EQ(c, '1');
+    EXPECT_EQ(idx, 0);
+    EXPECT(!strcmp(optarg, "8M"));
+
+    optind = 0;
+    idx = -1;
+    c = getopt_long_only(COUNT_OF(test_argv), test_argv, "", longopts, &idx);
+    EXPECT_EQ(c, '1');
+    EXPECT_EQ(idx, 0);
+    EXPECT(!strcmp(optarg, "8M"));
+}
+
+TEST_CASE(test32)
+{
+    // Abbreviations that match multiple options are ambiguous, unless (as in glibc)
+    // all matching options are indistinguishable. getopt_long_only() always reports ambiguity.
+    const option identical[] = {
+        {"size", required_argument, NULL, '1'},
+        {"size", required_argument, NULL, '1'},
+        {}
+    };
+    const option distinguishable[] = {
+        {"size", required_argument, NULL, '1'},
+        {"size", required_argument, NULL, '2'},
+        {}
+    };
+
+    const char* test_argv[] = {
+        "dummy",
+        "--siz=8M",
+    };
+
+    fputs("Situation: ambiguous long option abbreviations\n", stderr);
+
+    optind = 0;
+    int idx = -1;
+    int c = getopt_long(COUNT_OF(test_argv), test_argv, "", identical, &idx);
+    EXPECT_EQ(c, '1');
+    EXPECT_EQ(idx, 0);
+    EXPECT(!strcmp(optarg, "8M"));
+
+    opterr = 0;
+
+    optind = 0;
+    idx = -1;
+    c = getopt_long_only(COUNT_OF(test_argv), test_argv, "", identical, &idx);
+    EXPECT_EQ(c, '?');
+
+    optind = 0;
+    idx = -1;
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "", distinguishable, &idx);
+    EXPECT_EQ(c, '?');
+
+    optind = 0;
+    idx = -1;
+    c = getopt_long_only(COUNT_OF(test_argv), test_argv, "", distinguishable, &idx);
+    EXPECT_EQ(c, '?');
+
+    opterr = 1;
+}
+
+TEST_CASE(test33)
+{
+    const option longopts[] = {
+        {"timeout", required_argument, NULL, 't'},
+        {NULL, no_argument, NULL, 0}
+    };
+    const char* test_argv[] = {
+        "dummy",
+        "poweroff",
+        "--timeout=1s",
+    };
+
+    optind = 0;
+    int c = getopt_long(COUNT_OF(test_argv), test_argv, "-", longopts, NULL);
+    EXPECT_EQ(c, '\001');
+    EXPECT(!strcmp(optarg, "poweroff"));
+    EXPECT_EQ(optind, 2);
+
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "-", longopts, NULL);
+    EXPECT_EQ(c, 't');
+    EXPECT(!strcmp(optarg, "1s"));
+
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "-", longopts, NULL);
+    EXPECT_EQ(c, -1);
+}
+
+TEST_CASE(test34)
+{
+    const char* test_argv[] = {
+        "dummy",
+        "-zfk",
+        "-Fraw",
+    };
+
+    optind = 1;
+    int c;
+    while ((c = getopt(COUNT_OF(test_argv), test_argv, "cC:defF:hHlkM:qQrS:tT:vVz0123456789")) != -1) {
+        switch (c) {
+        case 'z':
+            EXPECT_EQ(optind, 1);
+            break;
+        case 'f':
+            EXPECT_EQ(optind, 1);
+            break;
+        case 'k':
+            EXPECT_EQ(optind, 2);
+            break;
+        case 'F':
+            EXPECT(!strcmp(optarg, "raw"));
+            return;
+        default:
+            dump(c);
+            FAIL("unexpected option");
+        }
+    }
+}
+
+TEST_CASE(test35)
+{
+    const char* test_argv[] = {
+        "dummy",
+        "-aXc",
+        "-b",
+    };
+
+    optind = 0;
+    opterr = 0;
+
+    int c = getopt(COUNT_OF(test_argv), test_argv, "abc");
+    EXPECT_EQ(c, 'a');
+    EXPECT_EQ(optind, 1);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "abc");
+    EXPECT_EQ(c, '?');
+    EXPECT_EQ(optopt, 'X');
+    EXPECT_EQ(optind, 1);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "abc");
+    EXPECT_EQ(c, 'c');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "abc");
+    EXPECT_EQ(c, 'b');
+    EXPECT_EQ(optind, 3);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "abc");
+    EXPECT_EQ(c, -1);
+    EXPECT_EQ(optind, 3);
+}
+
+TEST_CASE(test36)
+{
+    const char* test_argv[] = {
+        "dummy",
+        "-a",
+    };
+
+    fputs("Situation: missing argument to short option\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt(COUNT_OF(test_argv), test_argv, "a:");
+    EXPECT_EQ(c, '?');
+    EXPECT_EQ(optopt, 'a');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "a:");
+    EXPECT_EQ(c, -1);
+    EXPECT_EQ(optind, 2);
+
+    optind = 0;
+    c = getopt(COUNT_OF(test_argv), test_argv, ":a:");
+    EXPECT_EQ(c, ':');
+    EXPECT_EQ(optopt, 'a');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, ":a:");
+    EXPECT_EQ(c, -1);
+    EXPECT_EQ(optind, 2);
+}
+
+TEST_CASE(test37)
+{
+    const char* test_argv[] = {
+        "dummy",
+        "-ba",
+    };
+
+    fputs("Situation: missing argument to short option at the end of a cluster\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt(COUNT_OF(test_argv), test_argv, "a:b");
+    EXPECT_EQ(c, 'b');
+    EXPECT_EQ(optind, 1);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "a:b");
+    EXPECT_EQ(c, '?');
+    EXPECT_EQ(optopt, 'a');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "a:b");
+    EXPECT_EQ(c, -1);
+    EXPECT_EQ(optind, 2);
+}
+
+TEST_CASE(test38)
+{
+    const char* test_argv[] = {
+        "dummy",
+        "-o",
+        "-x",
+    };
+
+    fputs("Situation: short option argument starting with a dash\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt(COUNT_OF(test_argv), test_argv, "o:x");
+    EXPECT_EQ(c, 'o');
+    EXPECT(!strcmp(optarg, "-x"));
+    EXPECT_EQ(optind, 3);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "o:x");
+    EXPECT_EQ(c, -1);
+    EXPECT_EQ(optind, 3);
+}
+
+TEST_CASE(test39)
+{
+    const char* test_argv[] = {
+        "dummy",
+        "nonoption",
+        "-a",
+    };
+
+    fputs("Situation: POSIXLY_CORRECT without '+' in optstring\n", stderr);
+
+    g_Parser.PosixlyCorrect = true;
+    optind = 0;
+    opterr = 0;
+    int c = getopt(COUNT_OF(test_argv), test_argv, "ab");
+    EXPECT_EQ(c, -1);
+    EXPECT_EQ(optind, 1);
+    EXPECT(!strcmp(test_argv[1], "nonoption"));
+    EXPECT(!strcmp(test_argv[2], "-a"));
+    g_Parser.PosixlyCorrect = false;
+}
+
+TEST_CASE(test40)
+{
+    const option longopts[] = {
+        {"foo", no_argument, NULL, 'f'},
+        {}
+    };
+
+    const char* test_argv[] = {
+        "dummy",
+        "-aWfoo",
+        "-bc",
+    };
+
+    fputs("Situation: -W for long options in the middle of a cluster\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt_long(COUNT_OF(test_argv), test_argv, "aW;bc", longopts, NULL);
+    EXPECT_EQ(c, 'a');
+    EXPECT_EQ(optind, 1);
+
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "aW;bc", longopts, NULL);
+    EXPECT_EQ(c, 'f');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "aW;bc", longopts, NULL);
+    EXPECT_EQ(c, 'b');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "aW;bc", longopts, NULL);
+    EXPECT_EQ(c, 'c');
+    EXPECT_EQ(optind, 3);
+
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "aW;bc", longopts, NULL);
+    EXPECT_EQ(c, -1);
+}
+
+TEST_CASE(test41)
+{
+    const option longopts[] = {
+        {"foo", no_argument, NULL, 'f'},
+        {"bar", required_argument, NULL, 'b'},
+        {}
+    };
+
+    const char* test_argv[] = {
+        "dummy",
+        "-W",
+        "foo",
+        "-W",
+        "bar",
+        "value",
+    };
+
+    fputs("Situation: -W with the long option in a separate argument\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt_long(COUNT_OF(test_argv), test_argv, "W;", longopts, NULL);
+    EXPECT_EQ(c, 'f');
+    EXPECT_EQ(optind, 3);
+
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "W;", longopts, NULL);
+    EXPECT_EQ(c, 'b');
+    EXPECT(!strcmp(optarg, "value"));
+    EXPECT_EQ(optind, 6);
+
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "W;", longopts, NULL);
+    EXPECT_EQ(c, -1);
+}
+
+TEST_CASE(test42)
+{
+    const char* test_argv[] = {
+        "dummy",
+        "-:",
+        "-+",
+    };
+
+    fputs("Situation: optstring syntax characters used as options\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt(COUNT_OF(test_argv), test_argv, "+a:");
+    EXPECT_EQ(c, '?');
+    EXPECT_EQ(optopt, ':');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "+a:");
+    EXPECT_EQ(c, '?');
+    EXPECT_EQ(optopt, '+');
+    EXPECT_EQ(optind, 3);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "+a:");
+    EXPECT_EQ(c, -1);
+}
+
+TEST_CASE(test43)
+{
+    const char* test_argv[] = {
+        "dummy",
+        "-a",
+    };
+
+    fputs("Situation: ':' after '+' in optstring\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt(COUNT_OF(test_argv), test_argv, "+:a:");
+    EXPECT_EQ(c, ':');
+    EXPECT_EQ(optopt, 'a');
+    EXPECT_EQ(optind, 2);
+
+    optind = 0;
+    c = getopt(COUNT_OF(test_argv), test_argv, "-:a:");
+    EXPECT_EQ(c, ':');
+    EXPECT_EQ(optopt, 'a');
+    EXPECT_EQ(optind, 2);
+}
+
+TEST_CASE(test44)
+{
+    const option longopts[] = {
+        {"foo", no_argument, NULL, 'f'},
+        {}
+    };
+
+    const char* test_argv[] = {
+        "dummy",
+        "--foo=x",
+    };
+
+    fputs("Situation: argument passed to a long option that takes none, with ':' in optstring\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt_long(COUNT_OF(test_argv), test_argv, ":a", longopts, NULL);
+    EXPECT_EQ(c, '?');
+    EXPECT_EQ(optopt, 'f');
+    EXPECT_EQ(optind, 2);
+}
+
+TEST_CASE(test45)
+{
+    const option longopts[] = {
+        {"add", no_argument, NULL, 'A'},
+        {}
+    };
+
+    const char* test_argv[] = {
+        "dummy",
+        "-a",
+        "-ad",
+    };
+
+    fputs("Situation: getopt_long_only with a single-character short option that prefixes a long option\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt_long_only(COUNT_OF(test_argv), test_argv, "a", longopts, NULL);
+    EXPECT_EQ(c, 'a');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt_long_only(COUNT_OF(test_argv), test_argv, "a", longopts, NULL);
+    EXPECT_EQ(c, 'A');
+    EXPECT_EQ(optind, 3);
+}
+
+TEST_CASE(test46)
+{
+    const option longopts[] = {
+        {"foo", no_argument, NULL, 'f'},
+        {}
+    };
+
+    const char* test_argv[] = {
+        "dummy",
+        "-xab",
+    };
+
+    fputs("Situation: getopt_long_only with an unknown option that is neither long nor short\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt_long_only(COUNT_OF(test_argv), test_argv, "ab", longopts, NULL);
+    EXPECT_EQ(c, '?');
+    EXPECT_EQ(optopt, 0);
+    EXPECT_EQ(optind, 2);
+
+    c = getopt_long_only(COUNT_OF(test_argv), test_argv, "ab", longopts, NULL);
+    EXPECT_EQ(c, -1);
+}
+
+TEST_CASE(test47)
+{
+    const char* test_argv[] = {
+        "dummy",
+        "nonoption",
+        "-ab",
+    };
+
+    fputs("Situation: optind while processing a cluster after a non-option\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt(COUNT_OF(test_argv), test_argv, "ab");
+    EXPECT_EQ(c, 'a');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "ab");
+    EXPECT_EQ(c, 'b');
+    EXPECT_EQ(optind, 3);
+
+    c = getopt(COUNT_OF(test_argv), test_argv, "ab");
+    EXPECT_EQ(c, -1);
+    EXPECT_EQ(optind, 2);
+    EXPECT(!strcmp(test_argv[1], "-ab"));
+    EXPECT(!strcmp(test_argv[2], "nonoption"));
+}
+
+TEST_CASE(test48)
+{
+    const option longopts[] = {
+        {"foo", no_argument, NULL, 'f'},
+        {}
+    };
+
+    const char* test_argv[] = {
+        "dummy",
+        "-z",
+        "--bar",
+    };
+
+    fputs("Situation: optopt after an unknown long option\n", stderr);
+
+    optind = 0;
+    opterr = 0;
+    int c = getopt_long(COUNT_OF(test_argv), test_argv, "a", longopts, NULL);
+    EXPECT_EQ(c, '?');
+    EXPECT_EQ(optopt, 'z');
+    EXPECT_EQ(optind, 2);
+
+    c = getopt_long(COUNT_OF(test_argv), test_argv, "a", longopts, NULL);
+    EXPECT_EQ(c, '?');
+    EXPECT_EQ(optopt, 0);
+    EXPECT_EQ(optind, 3);
+}
+
+// The modern interface: the same parser over a Span, with typed results.
+using Prism::OptionArgument;
+using Prism::OptionError;
+using Prism::OptionParser;
+using Prism::ParsedOption;
+using Prism::Span;
+using Prism::StringView;
+
+// The next option's code, by value: EXPECT_EQ binds its operands to
+// references, which must not point into the temporary Optional.
+static i32 NextCode(OptionParser& parser) { return parser.Next()->Code; }
+
+TEST_CASE(modern_range_for_permutes_operands)
+{
+    const char* argv[] = {"prog", "in1", "-v", "--output=out", "in2",
+                          "-vI", "dir", "--", "-x"};
+    i32         verbose = 0, color = 0;
+    const Prism::LongOption options[] = {
+        {.Name = "output", .Argument = OptionArgument::eRequired, .Value = 'o'},
+        {.Name = "color", .Flag = &color, .Value = 1},
+    };
+    OptionParser parser(Span<char*>(Mutable(argv), COUNT_OF(argv)), "vI:",
+                        options);
+
+    StringView   output, include;
+    for (const ParsedOption& option : parser)
+    {
+        EXPECT(option.Error == OptionError::eNone);
+        switch (option.Code)
+        {
+            case 'v': ++verbose; break;
+            case 'o':
+                EXPECT(option.IsLong());
+                EXPECT(parser.LongOptionOf(option) == &options[0]);
+                output = option.ArgumentView();
+                break;
+            case 'I': include = option.ArgumentView(); break;
+            default: FAIL("unexpected option"); break;
+        }
+    }
+    EXPECT_EQ(verbose, 2);
+    EXPECT(output == "out");
+    EXPECT(include == "dir");
+    EXPECT_EQ(parser.Index(), 6);
+
+    auto operands = parser.Operands();
+    EXPECT_EQ(operands.Size(), 3u);
+    EXPECT(StringView(operands[0]) == "in1");
+    EXPECT(StringView(operands[1]) == "in2");
+    EXPECT(StringView(operands[2]) == "-x");
+}
+
+TEST_CASE(modern_errors_are_typed)
+{
+    const char* argv[] = {"prog", "-q", "--outp", "--verbose=1", "-o",
+                          "--out", "--o"};
+    const Prism::LongOption options[] = {
+        {.Name = "output", .Argument = OptionArgument::eRequired, .Value = 'o'},
+        {.Name = "outer", .Value = 'O'},
+        {.Name = "verbose", .Value = 'v'},
+    };
+    OptionParser parser(Span<char*>(Mutable(argv), COUNT_OF(argv)), ":o:",
+                        options);
+
+    auto         next = [&] { return *parser.Next(); };
+    ParsedOption option = next();
+    EXPECT(option.Error == OptionError::eUnknownOption);
+    EXPECT_EQ(option.Code, '?');
+    EXPECT_EQ(option.Offender, 'q');
+
+    option = next(); // unique abbreviation of --output takes "--verbose=1"
+    EXPECT(option.Error == OptionError::eNone);
+    EXPECT_EQ(option.Code, 'o');
+    EXPECT(option.ArgumentView() == "--verbose=1");
+
+    option = next(); // -o takes "--out" as its argument
+    EXPECT_EQ(option.Code, 'o');
+    EXPECT(option.ArgumentView() == "--out");
+
+    option = next();
+    EXPECT(option.Error == OptionError::eAmbiguousOption);
+
+    EXPECT(!parser.Next().HasValue());
+}
+
+TEST_CASE(modern_missing_and_unexpected_arguments)
+{
+    const char* argv[] = {"prog", "--verbose=1", "--output"};
+    const Prism::LongOption options[] = {
+        {.Name = "output", .Argument = OptionArgument::eRequired, .Value = 'o'},
+        {.Name = "verbose", .Value = 'v'},
+    };
+    OptionParser parser(Span<char*>(Mutable(argv), COUNT_OF(argv)), ":",
+                        options);
+
+    ParsedOption option = *parser.Next();
+    EXPECT(option.Error == OptionError::eUnexpectedArgument);
+    EXPECT_EQ(option.Offender, 'v');
+    option = *parser.Next();
+    EXPECT(option.Error == OptionError::eMissingArgument);
+    EXPECT_EQ(option.Code, ':');
+    EXPECT_EQ(option.Offender, 'o');
+}
+
+TEST_CASE(modern_short_style_and_return_in_order)
+{
+    const char* argv[] = {"prog", "a", "-xb", "-yz", "--long"};
+    OptionParser parser(Span<char*>(Mutable(argv), COUNT_OF(argv)), "-xby::");
+
+    ParsedOption option = *parser.Next();
+    EXPECT(option.IsOperand());
+    EXPECT(option.ArgumentView() == "a");
+    EXPECT_EQ(NextCode(parser), 'x');
+    EXPECT_EQ(NextCode(parser), 'b');
+    option = *parser.Next();
+    EXPECT_EQ(option.Code, 'y');
+    EXPECT(option.ArgumentView() == "z");
+    // getopt() without long options sees "--long" as the option '-'.
+    option = *parser.Next();
+    EXPECT(option.Error == OptionError::eUnknownOption);
+    EXPECT_EQ(option.Offender, '-');
+
+    parser.Reset();
+    EXPECT(parser.Next()->IsOperand());
+}
+
+TEST_CASE(modern_long_only_and_error_messages)
+{
+    static StringView s_Message;
+    const char*       argv[] = {"prog", "-verbose", "-bogus"};
+    const Prism::LongOption options[] = {{.Name = "verbose", .Value = 'v'}};
+    OptionParser parser(Span<char*>(Mutable(argv), COUNT_OF(argv)), "",
+                        options, OptionParser::Style::eLongOnly);
+    parser.SetErrorHandler([](StringView program, StringView message)
+                           {
+                               EXPECT(program == "prog");
+                               s_Message = message;
+                           });
+
+    EXPECT_EQ(NextCode(parser), 'v');
+    EXPECT(parser.Next()->Error == OptionError::eUnknownOption);
+    // The message lives in a buffer on the parser's stack: compare its size.
+    EXPECT_EQ(s_Message.Size(), StringView("unrecognized option '-bogus'").Size());
+    EXPECT(!parser.Next());
+}

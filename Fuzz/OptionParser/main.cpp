@@ -28,16 +28,16 @@ extern "C" int LLVMFuzzerTestOneInput(const u8* data, usize size)
 
     i32              flag            = 0;
     const LongOption longOptions[] = {
-        {"alpha", LongOption::eNoArgument, nullptr, 'a'},
-        {"beta", LongOption::eRequiredArgument, nullptr, 'b'},
-        {"bet", LongOption::eOptionalArgument, &flag, 'c'},
-        {"gamma", LongOption::eOptionalArgument, nullptr, 'g'},
-        {nullptr, 0, nullptr, 0},
+        {"alpha", OptionArgument::eNone, nullptr, 'a'},
+        {"beta", OptionArgument::eRequired, nullptr, 'b'},
+        {"bet", OptionArgument::eOptional, &flag, 'c'},
+        {"gamma", OptionArgument::eOptional, nullptr, 'g'},
+        {},
     };
 
     for (bool longOnly : {false, true})
     {
-        OptionParser parser;
+        GetOpt parser;
         parser.PrintErrors = 0;
         i32 index          = -1;
         // Every call consumes at least one character, so this terminates.
