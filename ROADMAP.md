@@ -153,7 +153,8 @@ What still holds it back:
   Built and deployed automatically after CI passes on `master`.
 - [x] **Every test directory is registered**
   `Find`, `NumericLimits`, `Variant` and `OptionParser` are built and pass. `OptionParser` is
-  now a real getopt / getopt_long parser, checked by the mlibc getopt suite.
+  now a real getopt / getopt_long parser, checked by the mlibc getopt suite, with a typed
+  interface (`Span` argv, `StringView`s, `OptionError`, range-for) and `GetOpt` for libc.
 - [x] **Every test compiles and passes**
   Including `Ranges/Views` and `Utility/SimdIntrinsics`.
 - [x] **Freestanding CI job**
