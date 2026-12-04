@@ -167,8 +167,8 @@ export extern "C++"
                          || Extent == N)
                          && (IsArrayConvertible<T, U>::Value)
             constexpr explicit(Extent != DynamicExtent && N == DynamicExtent)
-                Span(const Span<U, N>& s) PM_NOEXCEPT : m_Extent(s.Size()),
-                                                        m_Data(s.Raw())
+                Span(const Span<U, N>& s) PM_NOEXCEPT : m_Data(s.Raw()),
+                                                        m_Extent(s.Size())
             {
                 if constexpr (Extent != DynamicExtent) PrismCheck(s.Size() == Extent);
             }
