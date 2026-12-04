@@ -1333,6 +1333,10 @@ using Prism::ParsedOption;
 using Prism::Span;
 using Prism::StringView;
 
+// The next option's code, by value: EXPECT_EQ binds its operands to
+// references, which must not point into the temporary Optional.
+static i32 NextCode(OptionParser& parser) { return parser.Next()->Code; }
+
 TEST_CASE(modern_range_for_permutes_operands)
 {
     const char* argv[] = {"prog", "in1", "-v", "--output=out", "in2",
@@ -1433,8 +1437,8 @@ TEST_CASE(modern_short_style_and_return_in_order)
     ParsedOption option = *parser.Next();
     EXPECT(option.IsOperand());
     EXPECT(option.ArgumentView() == "a");
-    EXPECT_EQ(parser.Next()->Code, 'x');
-    EXPECT_EQ(parser.Next()->Code, 'b');
+    EXPECT_EQ(NextCode(parser), 'x');
+    EXPECT_EQ(NextCode(parser), 'b');
     option = *parser.Next();
     EXPECT_EQ(option.Code, 'y');
     EXPECT(option.ArgumentView() == "z");
@@ -1460,7 +1464,7 @@ TEST_CASE(modern_long_only_and_error_messages)
                                s_Message = message;
                            });
 
-    EXPECT_EQ(parser.Next()->Code, 'v');
+    EXPECT_EQ(NextCode(parser), 'v');
     EXPECT(parser.Next()->Error == OptionError::eUnknownOption);
     // The message lives in a buffer on the parser's stack: compare its size.
     EXPECT_EQ(s_Message.Size(), StringView("unrecognized option '-bogus'").Size());
