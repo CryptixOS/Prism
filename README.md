@@ -8,6 +8,7 @@
 ![Architecture](https://img.shields.io/badge/arch-x86__64%20%7C%20aarch64-blue)
 [![Build](https://github.com/CryptixOS/Prism/actions/workflows/build.yml/badge.svg)](https://github.com/CryptixOS/Prism/actions/workflows/build.yml)
 [![Check-Typos](https://github.com/CryptixOS/Prism/actions/workflows/typos.yml/badge.svg)](https://github.com/CryptixOS/Prism/actions/workflows/typos.yml)
+[![AUR](https://img.shields.io/aur/version/prism-cxx-git)](https://aur.archlinux.org/packages/prism-cxx-git)
 [![Nightly](https://github.com/CryptixOS/Prism/actions/workflows/nightly.yml/badge.svg)](https://github.com/CryptixOS/Prism/releases/tag/nightly)
 
 
@@ -102,22 +103,21 @@ symbols a freestanding consumer must provide in
 
 ## Installation
 
-Every night `dev` is built and published as the
-[`nightly`](https://github.com/CryptixOS/Prism/releases/tag/nightly) pre-release:
-`prism-<target>-<arch>-<compiler>.tar.gz` archives of the installed library for
-every target, x86_64 and aarch64, GCC and Clang. Extract one anywhere and point
-`CMAKE_PREFIX_PATH` or `PKG_CONFIG_PATH` at it.
+On Arch Linux, install [`prism-cxx-git`](https://aur.archlinux.org/packages/prism-cxx-git)
+from the AUR. It installs headers to `/usr/include/prism-cxx` and the
+libraries to `/usr/lib/prism-cxx`.
 
-On Arch Linux, the nightly release is also a pacman repository. Add to
-`/etc/pacman.conf`:
+Nightly builds of `dev` are published as the
+[`nightly`](https://github.com/CryptixOS/Prism/releases/tag/nightly) GitHub
+pre-release: `prism-<target>-<arch>-<compiler>.tar.gz` archives of the
+installed library for every target, x86_64 and aarch64, GCC and Clang. Extract
+one anywhere and point `CMAKE_PREFIX_PATH` or `PKG_CONFIG_PATH` at it. The
+release also carries the Arch package and works as a pacman repository:
 ```ini
 [prism]
 SigLevel = Optional TrustAll
 Server = https://github.com/CryptixOS/Prism/releases/download/nightly
 ```
-then `pacman -Sy prism-cxx-git`. The package (also headed for the AUR as
-[`prism-cxx-git`](https://aur.archlinux.org/packages/prism-cxx-git)) installs
-headers to `/usr/include/prism-cxx` and the libraries to `/usr/lib/prism-cxx`.
 
 From source:
 ```
