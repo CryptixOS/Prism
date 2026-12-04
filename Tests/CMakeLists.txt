@@ -81,7 +81,8 @@ prism_add_tests(String BasicString BasicStringView Format FormatGolden StringBui
 # Floating point and std:: string formatting (hosted only; tests always are).
 prism_add_tests(String FormatFloat)
 prism_add_tests(Test Framework)
-prism_add_tests(Utility Atomic AtomicBuiltins Delegate Enum Mutex OptionParser Path
+prism_add_tests(Utility Atomic AtomicBuiltins Delegate Enum GetOptGlibc Mutex
+  OptionParser Path
   SimdIntrinsics Variant)
 
 # Every public header compiles on its own: one translation unit per header,
