@@ -45,6 +45,9 @@ stack protector and zero-initialized locals" OFF)
 set(PRISM_SANITIZE "" CACHE STRING
   "Sanitizers for everything built here, e.g. address,undefined")
 option(PRISM_BUILD_FUZZERS "Build the libFuzzer targets in Fuzz/ (clang)" OFF)
+option(PRISM_ENABLE_RTTI_EXCEPTIONS
+  "Build Prism with RTTI and exceptions, for consumers that use them: clang \
+refuses to import a BMI compiled with different RTTI/exception settings" OFF)
 option(PRISM_STRICT_FREESTANDING
   "Compile Prism's own sources with -nostdinc++ (kernel targets): proves no \
 hosted C++ header is needed" OFF)
@@ -154,6 +157,9 @@ set(PRISM_DEFINES
 if(PRISM_HARDENED)
   list(APPEND PRISM_DEFINES PRISM_HARDENED=1)
 endif()
+if(PRISM_HOSTED)
+  list(APPEND PRISM_DEFINES PRISM_HOSTED=1)
+endif()
 if(PRISM_TARGET STREQUAL "cryptix" OR PRISM_TARGET STREQUAL "carbonc")
   list(APPEND PRISM_DEFINES PRISM_USE_NAMESPACE)
   if(PRISM_TARGET STREQUAL "cryptix")
@@ -171,9 +177,10 @@ set(PRISM_CODEGEN_ARGS
   -fno-omit-frame-pointer
   -fPIE
   -fPIC
-  -fno-rtti
-  -fno-exceptions
 )
+if(NOT PRISM_ENABLE_RTTI_EXCEPTIONS)
+  list(APPEND PRISM_CODEGEN_ARGS -fno-rtti -fno-exceptions)
+endif()
 if(NOT PRISM_HOSTED)
   list(APPEND PRISM_CODEGEN_ARGS -ffreestanding)
   # aarch64 compilers default to -moutline-atomics, which calls
@@ -383,6 +390,10 @@ set(PRISM_MODULE_INTERFACES
   Source/Prism/Utility/Time.ixx
   Source/Prism/Utility/Variant.ixx
 )
+# Formatters for the C++ standard library's types need a hosted target.
+if(PRISM_HOSTED)
+  list(APPEND PRISM_MODULE_INTERFACES Source/Prism/String/StdFormatters.ixx)
+endif()
 # SIMD is off limits in the kernel (SimdIntrinsics.ixx #errors there).
 if(PRISM_TARGET STREQUAL "cryptix")
   list(REMOVE_ITEM PRISM_MODULE_INTERFACES
