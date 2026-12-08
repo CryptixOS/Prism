@@ -100,6 +100,50 @@ export extern "C++"
                 : m_Storage(Forward<Types>(args)...)
             {
             }
+            constexpr Tuple(const Tuple&) = default;
+            constexpr Tuple(Tuple&&)      = default;
+
+            // Tuples of references (Tie) assign through the references
+            // element-wise instead of rebinding them; the defaulted
+            // assignment is deleted for reference members.
+            constexpr Tuple& operator=(const Tuple&)
+                requires(!(IsReferenceV<Types> || ...))
+            = default;
+            constexpr Tuple& operator=(Tuple&&)
+                requires(!(IsReferenceV<Types> || ...))
+            = default;
+
+            constexpr Tuple& operator=(const Tuple& other)
+                requires((IsReferenceV<Types> || ...)
+                         && (IsAssignableV<Types&, const Types&> && ...))
+            {
+                AssignFrom(other, MakeIndexSequence<sizeof...(Types)>{});
+                return *this;
+            }
+            constexpr Tuple& operator=(Tuple&& other)
+                requires((IsReferenceV<Types> || ...)
+                         && (IsAssignableV<Types&, Types &&> && ...))
+            {
+                AssignFrom(Move(other), MakeIndexSequence<sizeof...(Types)>{});
+                return *this;
+            }
+
+            template <typename... UTypes>
+                requires(sizeof...(UTypes) == sizeof...(Types)
+                         && (IsAssignableV<Types&, const UTypes&> && ...))
+            constexpr Tuple& operator=(const Tuple<UTypes...>& other)
+            {
+                AssignFrom(other, MakeIndexSequence<sizeof...(Types)>{});
+                return *this;
+            }
+            template <typename... UTypes>
+                requires(sizeof...(UTypes) == sizeof...(Types)
+                         && (IsAssignableV<Types&, UTypes &&> && ...))
+            constexpr Tuple& operator=(Tuple<UTypes...>&& other)
+            {
+                AssignFrom(Move(other), MakeIndexSequence<sizeof...(Types)>{});
+                return *this;
+            }
 
             template <typename... UTypes>
             friend class Tuple;
@@ -167,6 +211,14 @@ export extern "C++"
 
           private:
             TupleStorage<Types...> m_Storage;
+
+            template <typename Other, usize... Index>
+            constexpr void AssignFrom(Other&& other, IndexSequence<Index...>)
+            {
+                ((Get<Index>()
+                  = Forward<Other>(other).template Get<Index>()),
+                 ...);
+            }
         };
 
         template <typename T>
@@ -242,6 +294,7 @@ export extern "C++"
 
         // The generic Swap() excludes tuple-like types, so provide one here.
         template <typename... Types>
+            requires(!(IsReferenceV<Types> || ...))
         constexpr void Swap(Tuple<Types...>& lhs, Tuple<Types...>& rhs)
         {
             if (&lhs == &rhs) return;
@@ -249,6 +302,21 @@ export extern "C++"
             Tuple<Types...> temp = Move(lhs);
             lhs                  = Move(rhs);
             rhs                  = Move(temp);
+        }
+
+        /// A tuple of lvalue references to the arguments; assigning a
+        /// tuple to it assigns to the arguments.
+        template <typename... Types>
+        constexpr Tuple<Types&...> Tie(Types&... args) PM_NOEXCEPT
+        {
+            return Tuple<Types&...>(args...);
+        }
+
+        /// A tuple of references that keeps each argument's value category.
+        template <typename... Types>
+        constexpr Tuple<Types&&...> ForwardAsTuple(Types&&... args) PM_NOEXCEPT
+        {
+            return Tuple<Types&&...>(Forward<Types>(args)...);
         }
 
         template <typename... Types>
@@ -419,6 +487,8 @@ export extern "C++"
 
 #if PRISM_TARGET_CRYPTIX != 0
     using Prism::Apply;
+    using Prism::ForwardAsTuple;
+    using Prism::Tie;
     using Prism::Tuple;
     using Prism::TupleConcatenate;
 #endif

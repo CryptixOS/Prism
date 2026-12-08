@@ -99,3 +99,57 @@ TEST_CASE(tuple_constexpr_get)
     constexpr int value = kConstantTuple.Get<2>();
     EXPECT_EQ(value, 3);
 }
+
+TEST_CASE(tuple_tie_assigns_through_references)
+{
+    int    a = 0;
+    String b;
+    Tie(a, b) = MakeTuple(1, "one"_s);
+    EXPECT_EQ(a, 1);
+    EXPECT_EQ(b, "one"_s);
+
+    Tuple<int, String> source(2, "two"_s);
+    Tie(a, b) = source;
+    EXPECT_EQ(a, 2);
+    EXPECT_EQ(b, "two"_s);
+    EXPECT_EQ(source.Get<1>(), "two"_s);
+
+    // Assigning a tuple of references writes through too, it doesn't rebind.
+    int  c = 3, d = 4;
+    auto lhs = Tie(a, d);
+    lhs      = Tie(c, c);
+    EXPECT_EQ(a, 3);
+    EXPECT_EQ(d, 3);
+    EXPECT_EQ(&lhs.Get<0>(), &a);
+}
+
+TEST_CASE(tuple_tie_get_returns_the_referenced_object)
+{
+    int  x = 1;
+    auto tied = Tie(x);
+    EXPECT_EQ(&tied.Get<0>(), &x);
+}
+
+constexpr int TieInConstantExpression()
+{
+    int a = 0, b = 0;
+    Tie(a, b) = MakeTuple(3, 4);
+    return a * 10 + b;
+}
+static_assert(TieInConstantExpression() == 34);
+
+TEST_CASE(tuple_forward_as_tuple)
+{
+    int  lvalue = 7;
+    auto tuple  = ForwardAsTuple(lvalue, 8);
+    static_assert(IsSameV<decltype(tuple), Tuple<int&, int&&>>);
+    EXPECT_EQ(&tuple.Get<0>(), &lvalue);
+    EXPECT_EQ(tuple.Get<1>(), 8);
+
+    String moved
+        = Apply([](String&& s) { return Move(s); }, ForwardAsTuple("abc"_s));
+    EXPECT_EQ(moved, "abc"_s);
+}
+
+static_assert(IsSameV<decltype(Tie(DeclVal<int&>(), DeclVal<const long&>())),
+                      Tuple<int&, const long&>>);
