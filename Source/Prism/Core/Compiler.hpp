@@ -40,6 +40,14 @@
     #define PrismHasBuiltin(a) 0
 #endif
 
+// The enclosing function's signature, including template arguments (unlike
+// PM_FUNCTION_NAME, which is the bare name). Its format is compiler-specific.
+#if defined(_MSC_VER) && !defined(__clang__)
+    #define PM_PRETTY_FUNCTION __FUNCSIG__
+#else
+    #define PM_PRETTY_FUNCTION __PRETTY_FUNCTION__
+#endif
+
 #if defined(__has_builtin)
     #if __has_builtin(__builtin_LINE)
         #define PM_LINE __builtin_LINE()
