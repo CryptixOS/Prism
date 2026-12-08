@@ -78,3 +78,24 @@ TEST_CASE(tuple_swap)
     EXPECT_EQ(a.Get<0>(), 2);
     EXPECT_EQ(b.Get<1>(), "a"_s);
 }
+
+// Get<I>() of a constexpr Tuple is a constant expression.
+constexpr Tuple<int, char, long> kConstantTuple(1, 'x', 3l);
+static_assert(kConstantTuple.Get<0>() == 1);
+static_assert(kConstantTuple.Get<1>() == 'x');
+static_assert(kConstantTuple.Get<2>() == 3l);
+static_assert(MakeTuple(4, 5).Get<1>() == 5);
+
+template <int N>
+struct NonTypeArgument
+{
+    static constexpr int Value = N;
+};
+static_assert(NonTypeArgument<kConstantTuple.Get<0>()>::Value == 1);
+static_assert(NonTypeArgument<MakeTuple(7, 8).Get<0>()>::Value == 7);
+
+TEST_CASE(tuple_constexpr_get)
+{
+    constexpr int value = kConstantTuple.Get<2>();
+    EXPECT_EQ(value, 3);
+}

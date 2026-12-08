@@ -65,12 +65,13 @@ export extern "C++"
         template <usize Index, typename T, typename... Types>
         struct TupleAccessor<Index, T, Types...>
         {
-            static typename TupleArgumentType<Index - 1, Types...>::Type&
+            static constexpr typename TupleArgumentType<Index - 1, Types...>::Type&
             Access(TupleStorage<T, Types...>& storage)
             {
                 return TupleAccessor<Index - 1, Types...>::Access(storage.Rest);
             }
-            static const typename TupleArgumentType<Index - 1, Types...>::Type&
+            static constexpr const typename TupleArgumentType<Index - 1,
+                                                              Types...>::Type&
             Access(const TupleStorage<T, Types...>& storage)
             {
                 return TupleAccessor<Index - 1, Types...>::Access(storage.Rest);
@@ -79,11 +80,11 @@ export extern "C++"
         template <typename T, typename... Types>
         struct TupleAccessor<0, T, Types...>
         {
-            static T& Access(TupleStorage<T, Types...>& storage)
+            static constexpr T& Access(TupleStorage<T, Types...>& storage)
             {
                 return storage.Value;
             }
-            static const T& Access(const TupleStorage<T, Types...>& storage)
+            static constexpr const T& Access(const TupleStorage<T, Types...>& storage)
             {
                 return storage.Value;
             }
@@ -251,7 +252,7 @@ export extern "C++"
         }
 
         template <typename... Types>
-        Tuple<RemoveReferenceType<Types>...> MakeTuple(Types&&... args)
+        constexpr Tuple<RemoveReferenceType<Types>...> MakeTuple(Types&&... args)
         {
             return Tuple<RemoveReferenceType<Types>...>(Forward<Types>(args)...);
         }
