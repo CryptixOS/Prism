@@ -13,6 +13,7 @@ utility_tests = [
   'Mutex',
   'OptionParser',
   'Path',
+  'Reflect',
   'SimdIntrinsics',
   'Variant',
 ]

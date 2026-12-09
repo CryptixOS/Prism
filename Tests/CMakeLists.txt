@@ -82,7 +82,7 @@ prism_add_tests(String BasicString BasicStringView Format FormatGolden StringBui
 prism_add_tests(String FormatFloat)
 prism_add_tests(Test Framework)
 prism_add_tests(Utility Atomic AtomicBuiltins Delegate Enum GetOptGlibc Mutex
-  OptionParser Path
+  OptionParser Path Reflect
   SimdIntrinsics Variant)
 
 # Every public header compiles on its own: one translation unit per header,
