@@ -141,9 +141,11 @@ static_assert(TieInConstantExpression() == 34);
 TEST_CASE(tuple_forward_as_tuple)
 {
     int  lvalue = 7;
-    auto tuple  = ForwardAsTuple(lvalue, 8);
+    int  rvalue = 8;
+    auto tuple  = ForwardAsTuple(lvalue, Move(rvalue));
     static_assert(IsSameV<decltype(tuple), Tuple<int&, int&&>>);
     EXPECT_EQ(&tuple.Get<0>(), &lvalue);
+    EXPECT_EQ(&tuple.Get<1>(), &rvalue);
     EXPECT_EQ(tuple.Get<1>(), 8);
 
     String moved
