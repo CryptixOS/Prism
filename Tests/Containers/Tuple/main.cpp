@@ -78,3 +78,80 @@ TEST_CASE(tuple_swap)
     EXPECT_EQ(a.Get<0>(), 2);
     EXPECT_EQ(b.Get<1>(), "a"_s);
 }
+
+// Get<I>() of a constexpr Tuple is a constant expression.
+constexpr Tuple<int, char, long> kConstantTuple(1, 'x', 3l);
+static_assert(kConstantTuple.Get<0>() == 1);
+static_assert(kConstantTuple.Get<1>() == 'x');
+static_assert(kConstantTuple.Get<2>() == 3l);
+static_assert(MakeTuple(4, 5).Get<1>() == 5);
+
+template <int N>
+struct NonTypeArgument
+{
+    static constexpr int Value = N;
+};
+static_assert(NonTypeArgument<kConstantTuple.Get<0>()>::Value == 1);
+static_assert(NonTypeArgument<MakeTuple(7, 8).Get<0>()>::Value == 7);
+
+TEST_CASE(tuple_constexpr_get)
+{
+    constexpr int value = kConstantTuple.Get<2>();
+    EXPECT_EQ(value, 3);
+}
+
+TEST_CASE(tuple_tie_assigns_through_references)
+{
+    int    a = 0;
+    String b;
+    Tie(a, b) = MakeTuple(1, "one"_s);
+    EXPECT_EQ(a, 1);
+    EXPECT_EQ(b, "one"_s);
+
+    Tuple<int, String> source(2, "two"_s);
+    Tie(a, b) = source;
+    EXPECT_EQ(a, 2);
+    EXPECT_EQ(b, "two"_s);
+    EXPECT_EQ(source.Get<1>(), "two"_s);
+
+    // Assigning a tuple of references writes through too, it doesn't rebind.
+    int  c = 3, d = 4;
+    auto lhs = Tie(a, d);
+    lhs      = Tie(c, c);
+    EXPECT_EQ(a, 3);
+    EXPECT_EQ(d, 3);
+    EXPECT_EQ(&lhs.Get<0>(), &a);
+}
+
+TEST_CASE(tuple_tie_get_returns_the_referenced_object)
+{
+    int  x = 1;
+    auto tied = Tie(x);
+    EXPECT_EQ(&tied.Get<0>(), &x);
+}
+
+constexpr int TieInConstantExpression()
+{
+    int a = 0, b = 0;
+    Tie(a, b) = MakeTuple(3, 4);
+    return a * 10 + b;
+}
+static_assert(TieInConstantExpression() == 34);
+
+TEST_CASE(tuple_forward_as_tuple)
+{
+    int  lvalue = 7;
+    int  rvalue = 8;
+    auto tuple  = ForwardAsTuple(lvalue, Move(rvalue));
+    static_assert(IsSameV<decltype(tuple), Tuple<int&, int&&>>);
+    EXPECT_EQ(&tuple.Get<0>(), &lvalue);
+    EXPECT_EQ(&tuple.Get<1>(), &rvalue);
+    EXPECT_EQ(tuple.Get<1>(), 8);
+
+    String moved
+        = Apply([](String&& s) { return Move(s); }, ForwardAsTuple("abc"_s));
+    EXPECT_EQ(moved, "abc"_s);
+}
+
+static_assert(IsSameV<decltype(Tie(DeclVal<int&>(), DeclVal<const long&>())),
+                      Tuple<int&, const long&>>);

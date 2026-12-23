@@ -75,9 +75,10 @@ export extern "C++"
             return AllOf(container.begin(), container.end(), predicate);
         }
 
-        struct Empty
+        struct Monostate
         {
-            constexpr bool operator==(Empty const&) const = default;
+            constexpr bool operator==(Monostate const&) const = default;
+            constexpr StrongOrdering operator<=>(const Monostate&) const = default;
         };
 
         namespace Details
@@ -311,6 +312,18 @@ export extern "C++"
                 = InheritFromPacks<MakeIndexSequence<sizeof...(Ps)>,
                                    ConditionalType<IsBaseOfV<ParameterPackTag, Ps>,
                                                    Ps, ParameterPack<Ps>>...>;
+
+            struct VariantAccess 
+            {
+                template <typename T, typename V>
+                PM_ALWAYS_INLINE static CopyConstType<V, T>* Storage(V& v)
+                {
+                    return BitCast<CopyConstType<V, T>*>(&v.m_Data);
+                }
+            };
+
+            template <typename T, typename... Args>
+            inline constexpr usize OccurrencesOf = (static_cast<usize>(IsSameV<T, Args>) + ... + 0);
         }; // namespace Details
         template <typename T>
         concept NotLValueReference = !IsLValueReferenceV<T>;
@@ -357,11 +370,11 @@ export extern "C++"
             friend struct Variant;
 
             Variant()
-                requires(!CanContain<Empty>())
+                requires(!CanContain<Monostate>())
             = delete;
             Variant()
-                requires(CanContain<Empty>())
-                : Variant(Empty())
+                requires(CanContain<Monostate>())
+                : Variant(Monostate())
             {
             }
 
@@ -615,6 +628,7 @@ export extern "C++"
 
             template <typename T_, typename U_>
             friend struct Details::VariantConstructors;
+            friend struct Details::VariantAccess;
 
             explicit Variant(IndexType index, Details::VariantConstructTag)
                 : Details::MergeAndDeduplicatePacks<
@@ -650,9 +664,170 @@ export extern "C++"
         struct ParameterPack<Variant<Ts...>> : ParameterPack<Ts...>
         {
         };
+
+        template <typename T>
+            struct VariantSize;
+        template <typename T>
+            requires requires { VariantSize<T>::Value; }
+        struct VariantSize<const T> : VariantSize<T>
+        {
+
+        };
+        template <typename T>
+            requires requires { VariantSize<T>::Value; }
+        struct VariantSize<volatile T> : VariantSize<T>
+        {
+
+        };
+        template <typename T>
+            requires requires { VariantSize<T>::Value; }
+        struct VariantSize<const volatile T> : VariantSize<T>
+        {
+
+        };
+        template <typename... Args>
+        struct VariantSize<Variant<Args...>> : IntegralConstant<usize, sizeof...(Args)>
+        {
+
+        };
+        template <typename T>
+        inline constexpr usize VariantSizeV = VariantSize<T>::Value;
+
+        template <usize I, typename T>
+        struct VariantAlternative;
+        template <usize I, typename T>
+        using VariantAlternativeType = typename VariantAlternative<I, T>::Type;
+        template <usize I, typename T>
+        struct VariantAlternative<I, const T> 
+        {
+            using Type = const VariantAlternativeType<I, T>;
+        };
+        template <usize I, typename T>
+        struct VariantAlternative<I, volatile T> 
+        {
+            using Type = volatile VariantAlternativeType<I, T>;
+        };
+        template <usize I, typename T>
+        struct VariantAlternative<I, const volatile T> 
+        {
+            using Type = const volatile VariantAlternativeType<I, T>;
+        };
+        template <usize I, typename... Args>
+        struct VariantAlternative<I, Variant<Args...>> 
+        {
+            static_assert(I < sizeof...(Args), "variant index out of range");
+            using Type = typename ParameterPack<Args...>::template Type<I>;
+        };
+        template <usize I, typename... Args>
+            requires(I < sizeof...(Args))
+        PM_NODISCARD VariantAlternativeType<I, Variant<Args...>>&
+        Get(Variant<Args...>& v)
+        {
+            using T = VariantAlternativeType<I, Variant<Args...>>;
+            PrismCheck(v.Index() == I);
+            return *Details::VariantAccess::Storage<T>(v);
+        }
+        template <usize I, typename... Args>
+            requires(I < sizeof...(Args))
+        PM_NODISCARD const VariantAlternativeType<I, Variant<Args...>>&
+        Get(const Variant<Args...>& v)
+        {
+            using T = VariantAlternativeType<I, Variant<Args...>>;
+            PrismCheck(v.Index() == I);
+            return *Details::VariantAccess::Storage<T>(v);
+        }
+        template <usize I, typename... Args>
+            requires(I < sizeof...(Args))
+        PM_NODISCARD VariantAlternativeType<I, Variant<Args...>>&&
+        Get(Variant<Args...>&& v)
+        {
+            using T = VariantAlternativeType<I, Variant<Args...>>;
+            PrismCheck(v.Index() == I);
+            return Move(*Details::VariantAccess::Storage<T>(v));
+        }
+        template <usize I, typename... Args>
+            requires(I < sizeof...(Args))
+        PM_NODISCARD const VariantAlternativeType<I, Variant<Args...>>&&
+        Get(const Variant<Args...>&& v)
+        {
+            using T = VariantAlternativeType<I, Variant<Args...>>;
+            PrismCheck(v.Index() == I);
+            return Move(*Details::VariantAccess::Storage<T>(v));
+        }
+
+        template <typename T, typename... Args>
+            requires(Details::OccurrencesOf<T, Args...> == 1)
+        PM_NODISCARD T& Get(Variant<Args...>& v)
+        {
+            return Get<Details::IndexOf<T, usize, Args...>()>(v);
+        }
+        template <typename T, typename... Args>
+            requires(Details::OccurrencesOf<T, Args...> == 1)
+        PM_NODISCARD const T& Get(const Variant<Args...>& v)
+        {
+            return Get<Details::IndexOf<T, usize, Args...>()>(v);
+        }
+        template <typename T, typename... Args>
+            requires(Details::OccurrencesOf<T, Args...> == 1)
+        PM_NODISCARD T&& Get(Variant<Args...>&& v)
+        {
+            return Get<Details::IndexOf<T, usize, Args...>()>(Move(v));
+        }
+        template <typename T, typename... Args>
+            requires(Details::OccurrencesOf<T, Args...> == 1)
+        PM_NODISCARD const T&& Get(const Variant<Args...>&& v)
+        {
+            return Get<Details::IndexOf<T, usize, Args...>()>(Move(v));
+        }
+
+        template <usize I, typename... Args>
+        requires(I < sizeof...(Args))
+        PM_NODISCARD VariantAlternativeType<I, Variant<Args...>>*
+        GetIf(Variant<Args...>* v)
+        {
+            using T = VariantAlternativeType<I, Variant<Args...>>;
+            if (!v || v->Index() != I) return nullptr;
+            return Details::VariantAccess::Storage<T>(*v);
+        }
+        template <usize I, typename... Args>
+        requires(I < sizeof...(Args))
+        PM_NODISCARD const VariantAlternativeType<I, Variant<Args...>>*
+        GetIf(const Variant<Args...>* v)
+        {
+            using T = VariantAlternativeType<I, Variant<Args...>>;
+            if (!v || v->Index() != I) return nullptr;
+            return Details::VariantAccess::Storage<T>(*v);
+        }
+        template <typename T, typename... Args>
+        requires(Details::OccurrencesOf<T, Args...> == 1)
+        PM_NODISCARD T*
+        GetIf(Variant<Args...>* v)
+        {
+            return GetIf<Details::IndexOf<T, usize, Args...>()>(v);
+        }
+        template <typename T, typename... Args>
+        requires(Details::OccurrencesOf<T, Args...> == 1)
+        PM_NODISCARD const T*
+        GetIf(const Variant<Args...>* v)
+        {
+            return GetIf<Details::IndexOf<T, usize, Args...>()>(v);
+        }
+
+
+        template<>
+        struct Hash<Monostate> : HashBase<usize, Monostate>
+        {
+            usize operator()(Monostate) const PM_NOEXCEPT 
+            {
+                return 0xdeadbeef;
+            }
+        };
     }; // namespace Prism
 
-#if PRISM_TARGET_CRYPTIX != 0
+#if PRISM_USE_NAMESPACE != 0
+    using Prism::Monostate;
     using Prism::Variant;
+    using Prism::VariantSize;
+    using Prism::VariantSizeV;
 #endif
 }

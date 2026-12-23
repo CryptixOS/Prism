@@ -20,6 +20,14 @@ export extern "C++"
 {
     namespace Prism
     {
+        /// Where a call was made, captured through a defaulted argument of
+        /// Current().
+        ///
+        /// FunctionName() comes from __builtin_FUNCTION(): the bare name of
+        /// the function ("RawName"), without its signature or template
+        /// arguments, so it can't tell instantiations apart. Use
+        /// PM_PRETTY_FUNCTION (Prism/Core/Compiler.hpp) for the full,
+        /// compiler-specific signature.
         class SourceLocation
         {
           public:

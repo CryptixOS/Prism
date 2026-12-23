@@ -386,6 +386,7 @@ set(PRISM_MODULE_INTERFACES
   Source/Prism/Utility/Path.ixx
   Source/Prism/Utility/PathView.ixx
   Source/Prism/Utility/RangeAllocator.ixx
+  Source/Prism/Utility/Reflect.ixx
   Source/Prism/Utility/SimdIntrinsics.ixx
   Source/Prism/Utility/Time.ixx
   Source/Prism/Utility/Variant.ixx

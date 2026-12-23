@@ -6,6 +6,7 @@
  */
 module;
 
+#include <Prism/Core/Compiler.hpp>
 #include <Prism/Core/Types.hpp>
 
 #ifndef PRISM_ENUM_RANGE_MIN
@@ -113,8 +114,8 @@ export extern "C++"
             template <auto V>
             constexpr EnumNameSpan RawEnumName()
             {
-                return ParseEnumName(__PRETTY_FUNCTION__,
-                                     sizeof(__PRETTY_FUNCTION__) - 1);
+                return ParseEnumName(PM_PRETTY_FUNCTION,
+                                     sizeof(PM_PRETTY_FUNCTION) - 1);
             }
 
             template <auto V>

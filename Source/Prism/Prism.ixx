@@ -120,6 +120,7 @@ export import Prism.Utility.Optional;
 export import Prism.Utility.Path;
 export import Prism.Utility.PathView;
 export import Prism.Utility.RangeAllocator;
+export import Prism.Utility.Reflect;
 #if PRISM_TARGET_CRYPTIX == 0 // no SIMD in the kernel
 export import Prism.Utility.SimdIntrinsics;
 #endif
